@@ -56,6 +56,7 @@ public class ProductoService {
                 .precio(producto.precio())
                 .stock(producto.stock())
                 .codigoReferencia(comprobarreferencia(producto.codigoReferencia()))
+                .imagenUrl(producto.imagenUrl())
                 .categorias(new HashSet<>(categoriasencontradas)).build()
                 ;
 
@@ -108,6 +109,7 @@ public class ProductoService {
         productoExistente.setDescripcion(producto.descripcion());
         productoExistente.setPrecio(producto.precio());
         productoExistente.setStock(producto.stock());
+        productoExistente.setImagenUrl(producto.imagenUrl());
         productoExistente.setCategorias(new HashSet<>(categoriasencontradas));
 
         Producto  p1 = productoRepository.save(productoExistente);

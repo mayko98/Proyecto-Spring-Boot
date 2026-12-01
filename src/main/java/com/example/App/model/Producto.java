@@ -25,7 +25,7 @@ public class Producto {
     @Column(length = 100,nullable = false,unique = true)
     private String nombre;
 
-    @Column(length = 500,nullable = false)
+    @Column(length = 2000, nullable = false)
     private String descripcion;
 
     @Column(nullable = false)
@@ -37,6 +37,9 @@ public class Producto {
 
     @Column(name = "codigo_referencia", nullable = false, unique = true, length = 50, updatable = false)
     private String codigoReferencia;
+
+    @Column(name = "imagen_url", length = 500)
+    private String imagenUrl;
 
     @Column(name = "fecha_registro")
     private LocalDateTime fecha;
