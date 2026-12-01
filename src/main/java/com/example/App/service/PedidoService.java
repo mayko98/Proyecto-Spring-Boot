@@ -32,8 +32,11 @@ public class PedidoService {
 
 
     @Transactional
-    public PedidoResponseDto savePedido(PedidoRequestDto pedidoRequestDto) {
-        Usuario usuario = usuarioRepository.findById(pedidoRequestDto.usuarioId()).orElseThrow(()->new ResourceNotFoundException("Usuario no encontrado"));
+    public PedidoResponseDto savePedido(PedidoRequestDto pedidoRequestDto,String email) {
+        Usuario usuario = usuarioRepository.findByEmail(email)
+                .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado con el email: " +
+                        email));
+
         Direccion direccion = direccionRepository.findById(pedidoRequestDto.direccionEnvioId()).orElseThrow(()->new ResourceNotFoundException("Direccion no econtrada en la bd "));
 
         if (!direccion.getUsuario().getId().equals(usuario.getId())) {

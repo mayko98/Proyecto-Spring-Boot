@@ -102,12 +102,12 @@ public class PedidoServiceTest {
         detallePedido.setPedido(pedido);
 
         DetallePedidoRequestDto detalleDto = new DetallePedidoRequestDto(1L, 2);
-        pedidoRequestDto = new PedidoRequestDto(1L, 1L, List.of(detalleDto));
+        pedidoRequestDto = new PedidoRequestDto(1L, List.of(detalleDto));
     }
 
     @Test
     void savePedido_CuandoDatosValidos_DebeCrearPedidoDescontarStockYCalcularTotal() {
-        when(usuarioRepository.findById(1L)).thenReturn(Optional.of(usuario));
+        when(usuarioRepository.findByEmail(usuario.getEmail())).thenReturn(Optional.of(usuario));
         when(direccionRepository.findById(1L)).thenReturn(Optional.of(direccion));
         when(productoRepository.findById(1L)).thenReturn(Optional.of(producto));
         when(pedidoRepository.save(any(Pedido.class))).thenAnswer(invocation -> {
@@ -116,7 +116,7 @@ public class PedidoServiceTest {
             return p;
         });
 
-        PedidoResponseDto resultado = pedidoService.savePedido(pedidoRequestDto);
+        PedidoResponseDto resultado = pedidoService.savePedido(pedidoRequestDto, usuario.getEmail());
 
         assertNotNull(resultado);
         assertEquals(1L, resultado.id());
@@ -128,7 +128,7 @@ public class PedidoServiceTest {
         assertEquals(1, resultado.detallePedidos().size());
         assertEquals(new BigDecimal("100.00"), resultado.detallePedidos().get(0).subtotal());
 
-        verify(usuarioRepository, times(1)).findById(1L);
+        verify(usuarioRepository, times(1)).findByEmail(usuario.getEmail());
         verify(direccionRepository, times(1)).findById(1L);
         verify(productoRepository, times(1)).findById(1L);
         verify(pedidoRepository, times(1)).save(any(Pedido.class));
@@ -136,23 +136,23 @@ public class PedidoServiceTest {
 
     @Test
     void savePedido_CuandoUsuarioNoExiste_DebeLanzarResourceNotFoundException() {
-        when(usuarioRepository.findById(1L)).thenReturn(Optional.empty());
+        when(usuarioRepository.findByEmail(usuario.getEmail())).thenReturn(Optional.empty());
 
-        assertThrows(ResourceNotFoundException.class, () -> pedidoService.savePedido(pedidoRequestDto));
+        assertThrows(ResourceNotFoundException.class, () -> pedidoService.savePedido(pedidoRequestDto, usuario.getEmail()));
 
-        verify(usuarioRepository, times(1)).findById(1L);
+        verify(usuarioRepository, times(1)).findByEmail(usuario.getEmail());
         verify(direccionRepository, never()).findById(any());
         verify(pedidoRepository, never()).save(any());
     }
 
     @Test
     void savePedido_CuandoDireccionNoExiste_DebeLanzarResourceNotFoundException() {
-        when(usuarioRepository.findById(1L)).thenReturn(Optional.of(usuario));
+        when(usuarioRepository.findByEmail(usuario.getEmail())).thenReturn(Optional.of(usuario));
         when(direccionRepository.findById(1L)).thenReturn(Optional.empty());
 
-        assertThrows(ResourceNotFoundException.class, () -> pedidoService.savePedido(pedidoRequestDto));
+        assertThrows(ResourceNotFoundException.class, () -> pedidoService.savePedido(pedidoRequestDto, usuario.getEmail()));
 
-        verify(usuarioRepository, times(1)).findById(1L);
+        verify(usuarioRepository, times(1)).findByEmail(usuario.getEmail());
         verify(direccionRepository, times(1)).findById(1L);
         verify(pedidoRepository, never()).save(any());
     }
@@ -164,23 +164,23 @@ public class PedidoServiceTest {
         direccionAjena.setId(1L);
         direccionAjena.setUsuario(otroUsuario);
 
-        when(usuarioRepository.findById(1L)).thenReturn(Optional.of(usuario));
+        when(usuarioRepository.findByEmail(usuario.getEmail())).thenReturn(Optional.of(usuario));
         when(direccionRepository.findById(1L)).thenReturn(Optional.of(direccionAjena));
 
-        assertThrows(BadRequestException.class, () -> pedidoService.savePedido(pedidoRequestDto));
+        assertThrows(BadRequestException.class, () -> pedidoService.savePedido(pedidoRequestDto, usuario.getEmail()));
 
-        verify(usuarioRepository, times(1)).findById(1L);
+        verify(usuarioRepository, times(1)).findByEmail(usuario.getEmail());
         verify(direccionRepository, times(1)).findById(1L);
         verify(pedidoRepository, never()).save(any());
     }
 
     @Test
     void savePedido_CuandoProductoNoExiste_DebeLanzarResourceNotFoundException() {
-        when(usuarioRepository.findById(1L)).thenReturn(Optional.of(usuario));
+        when(usuarioRepository.findByEmail(usuario.getEmail())).thenReturn(Optional.of(usuario));
         when(direccionRepository.findById(1L)).thenReturn(Optional.of(direccion));
         when(productoRepository.findById(1L)).thenReturn(Optional.empty());
 
-        assertThrows(ResourceNotFoundException.class, () -> pedidoService.savePedido(pedidoRequestDto));
+        assertThrows(ResourceNotFoundException.class, () -> pedidoService.savePedido(pedidoRequestDto, usuario.getEmail()));
 
         verify(productoRepository, times(1)).findById(1L);
         verify(pedidoRepository, never()).save(any());
@@ -190,11 +190,11 @@ public class PedidoServiceTest {
     void savePedido_CuandoProductoNoEstaActivo_DebeLanzarBadRequestException() {
         producto.setActivo(false);
 
-        when(usuarioRepository.findById(1L)).thenReturn(Optional.of(usuario));
+        when(usuarioRepository.findByEmail(usuario.getEmail())).thenReturn(Optional.of(usuario));
         when(direccionRepository.findById(1L)).thenReturn(Optional.of(direccion));
         when(productoRepository.findById(1L)).thenReturn(Optional.of(producto));
 
-        assertThrows(BadRequestException.class, () -> pedidoService.savePedido(pedidoRequestDto));
+        assertThrows(BadRequestException.class, () -> pedidoService.savePedido(pedidoRequestDto, usuario.getEmail()));
 
         verify(productoRepository, times(1)).findById(1L);
         verify(pedidoRepository, never()).save(any());
@@ -204,11 +204,11 @@ public class PedidoServiceTest {
     void savePedido_CuandoStockInsuficiente_DebeLanzarBadRequestException() {
         producto.setStock(1);
 
-        when(usuarioRepository.findById(1L)).thenReturn(Optional.of(usuario));
+        when(usuarioRepository.findByEmail(usuario.getEmail())).thenReturn(Optional.of(usuario));
         when(direccionRepository.findById(1L)).thenReturn(Optional.of(direccion));
         when(productoRepository.findById(1L)).thenReturn(Optional.of(producto));
 
-        assertThrows(BadRequestException.class, () -> pedidoService.savePedido(pedidoRequestDto));
+        assertThrows(BadRequestException.class, () -> pedidoService.savePedido(pedidoRequestDto, usuario.getEmail()));
 
         verify(productoRepository, times(1)).findById(1L);
         verify(pedidoRepository, never()).save(any());
