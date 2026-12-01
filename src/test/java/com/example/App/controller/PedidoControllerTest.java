@@ -16,6 +16,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -74,7 +75,7 @@ public class PedidoControllerTest {
         );
 
         DetallePedidoRequestDto requestLinea = new DetallePedidoRequestDto(1L, 2);
-        sampleRequestDto = new PedidoRequestDto(1L, 1L, List.of(requestLinea));
+        sampleRequestDto = new PedidoRequestDto(1L, List.of(requestLinea));
     }
 
     @Test
@@ -169,9 +170,10 @@ public class PedidoControllerTest {
 
     @Test
     void createPedido_CuandoDatosValidos_DebeRetornar201YJson() throws Exception {
-        when(pedidoService.savePedido(any(PedidoRequestDto.class))).thenReturn(sampleResponseDto);
+        when(pedidoService.savePedido(any(PedidoRequestDto.class), anyString())).thenReturn(sampleResponseDto);
 
         mockMvc.perform(post("/api/v1/pedidos")
+                        .principal(new UsernamePasswordAuthenticationToken("test@tienda.com", null))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(sampleRequestDto)))
                 .andExpect(status().isCreated())
@@ -179,26 +181,12 @@ public class PedidoControllerTest {
                 .andExpect(jsonPath("$.total").value(100.00))
                 .andExpect(jsonPath("$.estadoPedido").value("PENDIENTE"));
 
-        verify(pedidoService, times(1)).savePedido(any(PedidoRequestDto.class));
+        verify(pedidoService, times(1)).savePedido(any(PedidoRequestDto.class), anyString());
     }
 
     @Test
-    void createPedido_CuandoUsuarioIdNulo_DebeRetornar400() throws Exception {
-        PedidoRequestDto dtoInvalido = new PedidoRequestDto(null, 1L, sampleRequestDto.lineasPrdoductos());
-
-        mockMvc.perform(post("/api/v1/pedidos")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(dtoInvalido)))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.status").value(400))
-                .andExpect(jsonPath("$.errores.usuarioId").exists());
-
-        verify(pedidoService, never()).savePedido(any());
-    }
-
-    @Test
-    void createPedido_CuandoDireccionIdNulo_DebeRetornar400() throws Exception {
-        PedidoRequestDto dtoInvalido = new PedidoRequestDto(1L, null, sampleRequestDto.lineasPrdoductos());
+    void createPedido_CuandoDireccionIdNegativo_DebeRetornar400() throws Exception {
+        PedidoRequestDto dtoInvalido = new PedidoRequestDto(-1L, sampleRequestDto.lineasPrdoductos());
 
         mockMvc.perform(post("/api/v1/pedidos")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -207,12 +195,26 @@ public class PedidoControllerTest {
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.errores.direccionEnvioId").exists());
 
-        verify(pedidoService, never()).savePedido(any());
+        verify(pedidoService, never()).savePedido(any(), any());
+    }
+
+    @Test
+    void createPedido_CuandoDireccionIdNulo_DebeRetornar400() throws Exception {
+        PedidoRequestDto dtoInvalido = new PedidoRequestDto(null, sampleRequestDto.lineasPrdoductos());
+
+        mockMvc.perform(post("/api/v1/pedidos")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(dtoInvalido)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.errores.direccionEnvioId").exists());
+
+        verify(pedidoService, never()).savePedido(any(), any());
     }
 
     @Test
     void createPedido_CuandoLineasVacias_DebeRetornar400() throws Exception {
-        PedidoRequestDto dtoInvalido = new PedidoRequestDto(1L, 1L, List.of());
+        PedidoRequestDto dtoInvalido = new PedidoRequestDto(1L, List.of());
 
         mockMvc.perform(post("/api/v1/pedidos")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -221,13 +223,13 @@ public class PedidoControllerTest {
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.errores.lineasPrdoductos").exists());
 
-        verify(pedidoService, never()).savePedido(any());
+        verify(pedidoService, never()).savePedido(any(), any());
     }
 
     @Test
     void createPedido_CuandoCantidadInvalidaEnLinea_DebeRetornar400() throws Exception {
         DetallePedidoRequestDto lineaInvalida = new DetallePedidoRequestDto(1L, -5);
-        PedidoRequestDto dtoInvalido = new PedidoRequestDto(1L, 1L, List.of(lineaInvalida));
+        PedidoRequestDto dtoInvalido = new PedidoRequestDto(1L, List.of(lineaInvalida));
 
         mockMvc.perform(post("/api/v1/pedidos")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -235,37 +237,51 @@ public class PedidoControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400));
 
-        verify(pedidoService, never()).savePedido(any());
+        verify(pedidoService, never()).savePedido(any(), any());
     }
 
     @Test
     void createPedido_CuandoStockInsuficiente_DebeRetornar400YMensaje() throws Exception {
-        when(pedidoService.savePedido(any(PedidoRequestDto.class)))
+        when(pedidoService.savePedido(any(PedidoRequestDto.class), anyString()))
                 .thenThrow(new BadRequestException("Stock insuficiente para: Teclado Mecanico"));
 
         mockMvc.perform(post("/api/v1/pedidos")
+                        .principal(new UsernamePasswordAuthenticationToken("test@tienda.com", null))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(sampleRequestDto)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.message").value("Stock insuficiente para: Teclado Mecanico"));
 
-        verify(pedidoService, times(1)).savePedido(any(PedidoRequestDto.class));
+        verify(pedidoService, times(1)).savePedido(any(PedidoRequestDto.class), anyString());
     }
 
     @Test
     void createPedido_CuandoDireccionAjena_DebeRetornar400YMensaje() throws Exception {
-        when(pedidoService.savePedido(any(PedidoRequestDto.class)))
+        when(pedidoService.savePedido(any(PedidoRequestDto.class), anyString()))
                 .thenThrow(new BadRequestException("La direccion de envio no pertenece al usuario"));
 
         mockMvc.perform(post("/api/v1/pedidos")
+                        .principal(new UsernamePasswordAuthenticationToken("test@tienda.com", null))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(sampleRequestDto)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.message").value("La direccion de envio no pertenece al usuario"));
 
-        verify(pedidoService, times(1)).savePedido(any(PedidoRequestDto.class));
+        verify(pedidoService, times(1)).savePedido(any(PedidoRequestDto.class), anyString());
+    }
+
+    @Test
+    void createPedido_CuandoSinAutenticacion_DebeRetornar400() throws Exception {
+        mockMvc.perform(post("/api/v1/pedidos")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(sampleRequestDto)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("Usuario no autenticado"));
+
+        verify(pedidoService, never()).savePedido(any(), any());
     }
 
     @Test
