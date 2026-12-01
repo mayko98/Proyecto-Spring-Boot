@@ -70,11 +70,13 @@ erDiagram
     DIRECCION {
         bigint id PK
         bigint id_usuario FK
+        string alias
         string calle
         string ciudad
         string provincia
         string codigo_postal
         string pais
+        boolean es_principal
     }
 ```
 
@@ -146,10 +148,18 @@ La API cuenta con documentación viva generada automáticamente conforme a la es
 ### Pedidos (`/api/v1/pedidos`)
 | Método | Endpoint | Descripción |
 | :--- | :--- | :--- |
-| `GET` | `/api/v1/pedidos` | Listar pedidos (filtrable por usuario) |
+| `GET` | `/api/v1/pedidos` | Listar pedidos |
 | `GET` | `/api/v1/pedidos/{id}` | Consultar detalle de un pedido y sus líneas |
+| `GET` | `/api/v1/pedidos/usuario/{id}` | Listar pedidos de un usuario por ID |
 | `POST` | `/api/v1/pedidos` | Crear pedido con control transaccional de stock |
-| `PATCH` | `/api/v1/pedidos/{id}/estado` | Actualizar estado del pedido (PAGADO, ENVIADO, etc.) |
+| `PATCH` | `/api/v1/pedidos/{id}/cancelar` | Cancelar pedido y restaurar stock |
+
+### Direcciones (`/api/v1/direcciones`)
+| Método | Endpoint | Descripción |
+| :--- | :--- | :--- |
+| `GET` | `/api/v1/direcciones` | Listar direcciones del usuario autenticado (principal primero) |
+| `POST` | `/api/v1/direcciones` | Registrar una nueva dirección de envío |
+| `PATCH` | `/api/v1/direcciones/{id}/principal` | Marcar una dirección propia como principal |
 
 ---
 
