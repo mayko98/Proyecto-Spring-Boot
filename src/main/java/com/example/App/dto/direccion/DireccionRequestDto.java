@@ -3,7 +3,7 @@ package com.example.App.dto.direccion;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
-public record DireccionRequest(
+public record DireccionRequestDto(
         @Size(max = 30, message = "El alias no puede superar los 30 caracteres")
         String alias,
 

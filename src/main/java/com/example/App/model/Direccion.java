@@ -1,20 +1,21 @@
 package com.example.App.model;
 
 import jakarta.persistence.*;
-import lombok.AllArgsConstructor;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
+import lombok.*;
 
 @Entity
 @Setter
 @Getter
 @NoArgsConstructor
 @AllArgsConstructor
+@Builder
 public class Direccion {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    @Column(length = 30)
+    private String alias;
 
     @Column(nullable = false, length = 150)
     private String calle;
@@ -30,6 +31,10 @@ public class Direccion {
 
     @Column(nullable = false, length = 50)
     private String pais;
+
+    @Builder.Default
+    @Column(name = "es_principal", nullable = false)
+    private boolean esPrincipal = false;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "id_usuario", nullable = false)
