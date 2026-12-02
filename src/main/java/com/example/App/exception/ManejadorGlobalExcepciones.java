@@ -15,11 +15,13 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 
 @RestControllerAdvice
 public class ManejadorGlobalExcepciones {
 
     private static final String MENSAJE_VALIDACION = "Error de validación en los campos enviados";
+    private static final Set<String> CODIGOS_OBLIGATORIOS = Set.of("NotBlank", "NotNull", "NotEmpty");
 
 
     @ExceptionHandler(ResourceNotFoundException.class)
@@ -67,7 +69,10 @@ public class ManejadorGlobalExcepciones {
         Map<String, String> errors = new HashMap<>();
 
         e.getBindingResult().getFieldErrors().forEach((error) -> {
-            errors.put(error.getField(), error.getDefaultMessage());
+            String field = error.getField();
+            if (!errors.containsKey(field) || CODIGOS_OBLIGATORIOS.contains(error.getCode())) {
+                errors.put(field, error.getDefaultMessage());
+            }
         });
 
         ErrorResponseDto error = new ErrorResponseDto(
