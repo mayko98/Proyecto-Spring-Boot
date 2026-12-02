@@ -40,9 +40,10 @@ public class PedidoController {
     @GetMapping("/{id}")
     public ResponseEntity<PedidoResponseDto> getPedido(
             @Positive(message = "El identificador debe ser un número positivo mayor que 0")
-            @PathVariable("id") Long id
+            @PathVariable("id") Long id,
+            Authentication authentication
     ){
-        return new ResponseEntity<>(pedidoService.getPedidoById(id),HttpStatus.OK);
+        return new ResponseEntity<>(pedidoService.getPedidoById(id,obtenerEmail(authentication)),HttpStatus.OK);
     }
 
     @PostMapping("")
@@ -50,18 +51,31 @@ public class PedidoController {
             @Valid  @RequestBody PedidoRequestDto pedidoRequestDto,
             Authentication authentication
     ){
-        if (authentication == null) {
-            throw new BadRequestException("Usuario no autenticado");
-        }
-        return new ResponseEntity<>(pedidoService.savePedido(pedidoRequestDto,authentication.getName()),HttpStatus.CREATED);
+        return new ResponseEntity<>(pedidoService.savePedido(pedidoRequestDto,obtenerEmail(authentication)),HttpStatus.CREATED);
     }
 
     @PatchMapping("/{id}/cancelar")
-    public ResponseEntity<PedidoResponseDto> updatePedido(
+    public ResponseEntity<PedidoResponseDto> cancelarPedido(
             @Positive(message = "El identificador debe ser un número positivo mayor que 0")
-            @PathVariable("id") Long id
+            @PathVariable("id") Long id,
+            Authentication authentication
+
     ){
-        return new ResponseEntity<>(pedidoService.cancelarPedido(id),HttpStatus.OK);
+        return new ResponseEntity<>(pedidoService.cancelarPedido(id,obtenerEmail(authentication)),HttpStatus.OK);
+    }
+
+    @GetMapping("/mis-pedidos")
+    public ResponseEntity<List<PedidoResponseDto>> getMisPedidos(
+            Authentication authentication
+    ){
+        return  new ResponseEntity<>(pedidoService.getMisPedidos(obtenerEmail(authentication)),HttpStatus.OK);
+    }
+
+    private String obtenerEmail(Authentication authentication) {
+                if (authentication == null) {
+                        throw new BadRequestException("Usuario no autenticado");
+                    }
+            return authentication.getName();
     }
 
 }

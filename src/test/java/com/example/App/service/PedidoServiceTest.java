@@ -218,8 +218,9 @@ public class PedidoServiceTest {
     void cancelarPedido_CuandoEstadoPendiente_DebeCancelarYRestaurarStock() {
         producto.setStock(8);
         when(pedidoRepository.findById(1L)).thenReturn(Optional.of(pedido));
+        when(usuarioRepository.findByEmail("juan@example.com")).thenReturn(Optional.of(usuario));
 
-        PedidoResponseDto resultado = pedidoService.cancelarPedido(1L);
+        PedidoResponseDto resultado = pedidoService.cancelarPedido(1L, "juan@example.com");
 
         assertNotNull(resultado);
         assertEquals(EstadoPedido.CANCELADO, resultado.estadoPedido());
@@ -233,8 +234,9 @@ public class PedidoServiceTest {
         pedido.setEstadoPedido(EstadoPedido.PAGADO);
         producto.setStock(8);
         when(pedidoRepository.findById(1L)).thenReturn(Optional.of(pedido));
+        when(usuarioRepository.findByEmail("juan@example.com")).thenReturn(Optional.of(usuario));
 
-        PedidoResponseDto resultado = pedidoService.cancelarPedido(1L);
+        PedidoResponseDto resultado = pedidoService.cancelarPedido(1L, "juan@example.com");
 
         assertNotNull(resultado);
         assertEquals(EstadoPedido.CANCELADO, resultado.estadoPedido());
@@ -247,7 +249,7 @@ public class PedidoServiceTest {
     void cancelarPedido_CuandoPedidoNoExiste_DebeLanzarResourceNotFoundException() {
         when(pedidoRepository.findById(1L)).thenReturn(Optional.empty());
 
-        assertThrows(ResourceNotFoundException.class, () -> pedidoService.cancelarPedido(1L));
+        assertThrows(ResourceNotFoundException.class, () -> pedidoService.cancelarPedido(1L, "juan@example.com"));
 
         verify(pedidoRepository, times(1)).findById(1L);
     }
@@ -256,8 +258,9 @@ public class PedidoServiceTest {
     void cancelarPedido_CuandoPedidoYaCancelado_DebeLanzarBadRequestException() {
         pedido.setEstadoPedido(EstadoPedido.CANCELADO);
         when(pedidoRepository.findById(1L)).thenReturn(Optional.of(pedido));
+        when(usuarioRepository.findByEmail("juan@example.com")).thenReturn(Optional.of(usuario));
 
-        assertThrows(BadRequestException.class, () -> pedidoService.cancelarPedido(1L));
+        assertThrows(BadRequestException.class, () -> pedidoService.cancelarPedido(1L, "juan@example.com"));
 
         verify(pedidoRepository, times(1)).findById(1L);
     }
@@ -266,8 +269,9 @@ public class PedidoServiceTest {
     void cancelarPedido_CuandoPedidoEnviado_DebeLanzarBadRequestException() {
         pedido.setEstadoPedido(EstadoPedido.ENVIADO);
         when(pedidoRepository.findById(1L)).thenReturn(Optional.of(pedido));
+        when(usuarioRepository.findByEmail("juan@example.com")).thenReturn(Optional.of(usuario));
 
-        assertThrows(BadRequestException.class, () -> pedidoService.cancelarPedido(1L));
+        assertThrows(BadRequestException.class, () -> pedidoService.cancelarPedido(1L, "juan@example.com"));
 
         verify(pedidoRepository, times(1)).findById(1L);
     }
@@ -276,8 +280,9 @@ public class PedidoServiceTest {
     void cancelarPedido_CuandoPedidoEntregado_DebeLanzarBadRequestException() {
         pedido.setEstadoPedido(EstadoPedido.ENTREGADO);
         when(pedidoRepository.findById(1L)).thenReturn(Optional.of(pedido));
+        when(usuarioRepository.findByEmail("juan@example.com")).thenReturn(Optional.of(usuario));
 
-        assertThrows(BadRequestException.class, () -> pedidoService.cancelarPedido(1L));
+        assertThrows(BadRequestException.class, () -> pedidoService.cancelarPedido(1L, "juan@example.com"));
 
         verify(pedidoRepository, times(1)).findById(1L);
     }
@@ -285,8 +290,9 @@ public class PedidoServiceTest {
     @Test
     void getPedidoById_CuandoExisteId_DebeRetornarPedidoResponseDto() {
         when(pedidoRepository.findById(1L)).thenReturn(Optional.of(pedido));
+        when(usuarioRepository.findByEmail("juan@example.com")).thenReturn(Optional.of(usuario));
 
-        PedidoResponseDto resultado = pedidoService.getPedidoById(1L);
+        PedidoResponseDto resultado = pedidoService.getPedidoById(1L, "juan@example.com");
 
         assertNotNull(resultado);
         assertEquals(1L, resultado.id());
@@ -300,7 +306,7 @@ public class PedidoServiceTest {
     void getPedidoById_CuandoNoExisteId_DebeLanzarResourceNotFoundException() {
         when(pedidoRepository.findById(1L)).thenReturn(Optional.empty());
 
-        assertThrows(ResourceNotFoundException.class, () -> pedidoService.getPedidoById(1L));
+        assertThrows(ResourceNotFoundException.class, () -> pedidoService.getPedidoById(1L, "juan@example.com"));
 
         verify(pedidoRepository, times(1)).findById(1L);
     }
@@ -341,5 +347,80 @@ public class PedidoServiceTest {
 
         verify(usuarioRepository, times(1)).existsById(1L);
         verify(pedidoRepository, never()).findByUsuarioId(any());
+    }
+
+    @Test
+    void getMisPedidos_CuandoUsuarioTienePedidos_DebeRetornarLista() {
+        when(pedidoRepository.findByUsuarioEmailOrderByFechaPedidoDesc("juan@example.com"))
+                .thenReturn(List.of(pedido));
+
+        List<PedidoResponseDto> resultado = pedidoService.getMisPedidos("juan@example.com");
+
+        assertNotNull(resultado);
+        assertEquals(1, resultado.size());
+        assertEquals(1L, resultado.get(0).id());
+        verify(pedidoRepository, times(1)).findByUsuarioEmailOrderByFechaPedidoDesc("juan@example.com");
+    }
+
+    @Test
+    void getMisPedidos_CuandoUsuarioNoTienePedidos_DebeRetornarListaVacia() {
+        when(pedidoRepository.findByUsuarioEmailOrderByFechaPedidoDesc("juan@example.com"))
+                .thenReturn(List.of());
+
+        List<PedidoResponseDto> resultado = pedidoService.getMisPedidos("juan@example.com");
+
+        assertNotNull(resultado);
+        assertTrue(resultado.isEmpty());
+        verify(pedidoRepository, times(1)).findByUsuarioEmailOrderByFechaPedidoDesc("juan@example.com");
+    }
+
+    @Test
+    void getPedidoById_CuandoPedidoEsDeOtroUsuario_DebeLanzarBadRequestException() {
+        Usuario otroUsuario = Usuario.builder()
+                .id(2L)
+                .email("otro@example.com")
+                .tipo(Tipo.USUARIO)
+                .build();
+
+        when(pedidoRepository.findById(1L)).thenReturn(Optional.of(pedido));
+        when(usuarioRepository.findByEmail("otro@example.com")).thenReturn(Optional.of(otroUsuario));
+
+        assertThrows(BadRequestException.class,
+                () -> pedidoService.getPedidoById(1L, "otro@example.com"));
+    }
+
+    @Test
+    void getPedidoById_CuandoAdminConsultaPedidoAjeno_DebeRetornarDto() {
+        Usuario admin = Usuario.builder()
+                .id(99L)
+                .email("admin@tienda.com")
+                .tipo(Tipo.ADMIN)
+                .build();
+
+        when(pedidoRepository.findById(1L)).thenReturn(Optional.of(pedido));
+        when(usuarioRepository.findByEmail("admin@tienda.com")).thenReturn(Optional.of(admin));
+
+        PedidoResponseDto resultado = pedidoService.getPedidoById(1L, "admin@tienda.com");
+
+        assertNotNull(resultado);
+        assertEquals(1L, resultado.id());
+    }
+
+    @Test
+    void cancelarPedido_CuandoPedidoEsDeOtroUsuario_DebeLanzarBadRequestException() {
+        Usuario otroUsuario = Usuario.builder()
+                .id(2L)
+                .email("otro@example.com")
+                .tipo(Tipo.USUARIO)
+                .build();
+
+        when(pedidoRepository.findById(1L)).thenReturn(Optional.of(pedido));
+        when(usuarioRepository.findByEmail("otro@example.com")).thenReturn(Optional.of(otroUsuario));
+
+        assertThrows(BadRequestException.class,
+                () -> pedidoService.cancelarPedido(1L, "otro@example.com"));
+
+        assertEquals(EstadoPedido.PENDIENTE, pedido.getEstadoPedido());
+        assertEquals(10, producto.getStock());
     }
 }

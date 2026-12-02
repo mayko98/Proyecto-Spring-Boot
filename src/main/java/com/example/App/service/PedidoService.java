@@ -26,8 +26,11 @@ public class PedidoService {
         return pedidoRepository.findAll().stream().map(PedidoResponseDto::fromEntity).toList();
     }
     @Transactional(readOnly = true)
-    public PedidoResponseDto getPedidoById(Long id) {
-        return  PedidoResponseDto.fromEntity(pedidoRepository.findById(id).orElseThrow(()->new ResourceNotFoundException("Pedido no encontrado con el id "+id)));
+    public PedidoResponseDto getPedidoById(Long id,String email) {
+        Pedido pedido = pedidoRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Pedido no encontrado con el id " + id));
+        validarAccesoPedido(pedido,email);
+        return  PedidoResponseDto.fromEntity(pedido);
     }
 
 
@@ -74,9 +77,10 @@ public class PedidoService {
     }
 
     @Transactional
-    public PedidoResponseDto cancelarPedido(Long id) {
+    public PedidoResponseDto cancelarPedido(Long id,String email) {
         Pedido pedido = pedidoRepository.findById(id).orElseThrow(()->new  ResourceNotFoundException("Pedido no encontrado con el id "+id));
 
+        validarAccesoPedido(pedido,email);
         if (pedido.getEstadoPedido() == EstadoPedido.CANCELADO) {
             throw new BadRequestException("Este pedido no puede ser cancelado");
         }
@@ -105,5 +109,25 @@ public class PedidoService {
                 .map(PedidoResponseDto::fromEntity)
                 .toList();
     }
+
+
+    @Transactional(readOnly = true)
+    public List<PedidoResponseDto> getMisPedidos(String email) {
+        return pedidoRepository.findByUsuarioEmailOrderByFechaPedidoDesc(email)
+                .stream()
+                .map(PedidoResponseDto::fromEntity)
+                .toList();
+    }
+
+
+    private void validarAccesoPedido(Pedido pedido, String email) {
+                Usuario solicitante = usuarioRepository.findByEmail(email)
+                                .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado con el email: " + email));
+                boolean esDueno = pedido.getUsuario().getId().equals(solicitante.getId());
+                boolean esAdmin = solicitante.getTipo() == Tipo.ADMIN;
+                if (!esDueno && !esAdmin) {
+                        throw new BadRequestException("No tienes permiso sobre este pedido");
+                    }
+            }
 }
 
