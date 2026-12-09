@@ -33,7 +33,7 @@ public class ProductoService {
 
     @Transactional(readOnly = true)
     public List<ProductoResponseDto> getProductos() {
-        return productoRepository.findAll().stream().map(ProductoResponseDto::fromEntity).toList();
+        return productoRepository.findAllByActivoTrue().stream().map(ProductoResponseDto::fromEntity).toList();
     }
 
     @Transactional(readOnly = true)

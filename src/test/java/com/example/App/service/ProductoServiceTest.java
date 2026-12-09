@@ -100,7 +100,7 @@ public class ProductoServiceTest {
 
     @Test
     void getProductos_CuandoExistenProductos_DebeRetornarListaDtos() {
-        when(productoRepository.findAll()).thenReturn(List.of(producto));
+        when(productoRepository.findAllByActivoTrue()).thenReturn(List.of(producto));
 
         List<ProductoResponseDto> resultado = productoService.getProductos();
 
@@ -110,19 +110,19 @@ public class ProductoServiceTest {
         assertEquals(producto.getNombre(), resultado.get(0).nombre());
         assertEquals(producto.getPrecio(), resultado.get(0).precio());
 
-        verify(productoRepository, times(1)).findAll();
+        verify(productoRepository, times(1)).findAllByActivoTrue();
     }
 
     @Test
     void getProductos_CuandoNoExistenProductos_DebeRetornarListaVacia() {
-        when(productoRepository.findAll()).thenReturn(List.of());
+        when(productoRepository.findAllByActivoTrue()).thenReturn(List.of());
 
         List<ProductoResponseDto> resultado = productoService.getProductos();
 
         assertNotNull(resultado);
         assertTrue(resultado.isEmpty());
 
-        verify(productoRepository, times(1)).findAll();
+        verify(productoRepository, times(1)).findAllByActivoTrue();
     }
 
     @Test
