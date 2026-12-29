@@ -42,8 +42,14 @@ public class PedidoService {
 
         Direccion direccion = direccionRepository.findById(pedidoRequestDto.direccionEnvioId()).orElseThrow(()->new ResourceNotFoundException("Direccion no econtrada en la bd "));
 
+
         if (!direccion.getUsuario().getId().equals(usuario.getId())) {
             throw new BadRequestException("La direccion de envio no pertenece al usuario ");
+        }
+        if (!direccion.isActiva()
+        ){
+            throw new BadRequestException("La direccion no esta  activa ");
+
         }
 
         Pedido pedido = Pedido.builder()

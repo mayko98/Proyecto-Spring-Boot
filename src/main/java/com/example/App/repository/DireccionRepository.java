@@ -12,10 +12,21 @@ import java.util.Optional;
 @Repository
 public interface DireccionRepository  extends JpaRepository<Direccion,Long> {
 
-    @Query("SELECT d FROM Direccion d WHERE d.usuario.email = :email ORDER BY d.esPrincipal DESC, d.id DESC")
+
+    // devolver todas las direcciones activas de un email concreto
+    @Query("SELECT d FROM Direccion d WHERE d.usuario.email = :email AND d.activa = true ORDER BY d.esPrincipal DESC, d.id DESC ")
     List<Direccion> findDireccionesByEmail(@Param("email") String email);
 
-    boolean existsByUsuarioId(Long id);
 
+    // saber si hay alguna direccion activa en la tabla
+    boolean existsByUsuarioIdAndActiva(Long id, boolean activa);
+
+
+    // buscamos un direccion principal para establecerla a false
     Optional<Direccion> findByUsuarioIdAndEsPrincipalTrue(Long id);
+
+
+    // Buscar la dirección activa más reciente de un usuario (excluyendo la eliminada) para ascenderla a principal
+    Optional<Direccion> findFirstByUsuarioIdAndActivaTrueAndIdNotOrderByIdDesc(Long usuarioid, Long direccionid);
+
 }

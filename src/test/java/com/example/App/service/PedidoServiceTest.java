@@ -175,6 +175,20 @@ public class PedidoServiceTest {
     }
 
     @Test
+    void savePedido_CuandoDireccionNoEstaActiva_DebeLanzarBadRequestException() {
+        direccion.setActiva(false);
+
+        when(usuarioRepository.findByEmail(usuario.getEmail())).thenReturn(Optional.of(usuario));
+        when(direccionRepository.findById(1L)).thenReturn(Optional.of(direccion));
+
+        assertThrows(BadRequestException.class,
+                () -> pedidoService.savePedido(pedidoRequestDto, usuario.getEmail()));
+
+        verify(productoRepository, never()).findById(any());
+        verify(pedidoRepository, never()).save(any());
+    }
+
+    @Test
     void savePedido_CuandoProductoNoExiste_DebeLanzarResourceNotFoundException() {
         when(usuarioRepository.findByEmail(usuario.getEmail())).thenReturn(Optional.of(usuario));
         when(direccionRepository.findById(1L)).thenReturn(Optional.of(direccion));

@@ -134,7 +134,7 @@ class DireccionServiceTest {
     @Test
     void save_CuandoEsPrimeraDireccion_DebeGuardarComoPrincipalYLimpiarEspacios() {
         when(usuarioRepository.findByEmail(usuario.getEmail())).thenReturn(Optional.of(usuario));
-        when(direccionRepository.existsByUsuarioId(usuario.getId())).thenReturn(false);
+        when(direccionRepository.existsByUsuarioIdAndActiva(usuario.getId(),true)).thenReturn(false);
         mockSaveAsignandoId(20L);
 
         DireccionResponseDto resultado = direccionService.save(requestDto, usuario.getEmail());
@@ -146,7 +146,7 @@ class DireccionServiceTest {
         assertEquals("46001", resultado.codigoPostal());
         assertTrue(resultado.esPrincipal());
 
-        verify(direccionRepository, times(1)).existsByUsuarioId(usuario.getId());
+        verify(direccionRepository, times(1)).existsByUsuarioIdAndActiva(usuario.getId(),true);
         verify(direccionRepository, times(1)).save(any(Direccion.class));
     }
 
@@ -156,7 +156,7 @@ class DireccionServiceTest {
                 "   ", "Calle Colón 5", "Valencia", "Valencia", "46004", "España"
         );
         when(usuarioRepository.findByEmail(usuario.getEmail())).thenReturn(Optional.of(usuario));
-        when(direccionRepository.existsByUsuarioId(usuario.getId())).thenReturn(true);
+        when(direccionRepository.existsByUsuarioIdAndActiva(usuario.getId(),true)).thenReturn(true);
         mockSaveAsignandoId(21L);
 
         DireccionResponseDto resultado = direccionService.save(dtoAliasBlanco, usuario.getEmail());
@@ -175,7 +175,7 @@ class DireccionServiceTest {
         assertThrows(ResourceNotFoundException.class,
                 () -> direccionService.save(requestDto, usuario.getEmail()));
 
-        verify(direccionRepository, never()).existsByUsuarioId(any());
+        verify(direccionRepository, never()).existsByUsuarioIdAndActiva(any(),anyBoolean());
         verify(direccionRepository, never()).save(any());
     }
 
@@ -244,5 +244,110 @@ class DireccionServiceTest {
                 () -> direccionService.marcarPrincipal(999L, usuario.getEmail()));
 
         verify(direccionRepository, never()).save(any());
+    }
+
+    @Test
+    void eliminarDireccion_CuandoEsPrincipalYHayOtraActiva_DebeDesactivarYAscenderSucesora(){
+        when(usuarioRepository.findByEmail(usuario.getEmail())).thenReturn(Optional.of(usuario));
+        when(direccionRepository.findById(10L)).thenReturn(Optional.of(direccionPrincipal));
+        when(direccionRepository.findFirstByUsuarioIdAndActivaTrueAndIdNotOrderByIdDesc(usuario.getId(),10L)).thenReturn(Optional.of(direccionSecundaria));
+        direccionService.eliminarDireccion(10L, usuario.getEmail());
+
+        assertFalse(direccionPrincipal.isEsPrincipal());
+        assertFalse(direccionPrincipal.isActiva());
+        assertTrue(direccionSecundaria.isEsPrincipal());
+        verify(direccionRepository, never()).delete(any());
+        verify(direccionRepository, never()).deleteById(any());
+    }
+
+    @Test
+    void marcarPrincipal_CuandoDireccionEstaInactiva_DebeLanzarBadRequestException() {
+        direccionSecundaria.setActiva(false);
+        when(usuarioRepository.findByEmail(usuario.getEmail())).thenReturn(Optional.of(usuario));
+        when(direccionRepository.findById(11L)).thenReturn(Optional.of(direccionSecundaria));
+
+        assertThrows(BadRequestException.class,
+                () -> direccionService.marcarPrincipal(11L, usuario.getEmail()));
+
+        assertFalse(direccionSecundaria.isEsPrincipal());
+        verify(direccionRepository, never()).findByUsuarioIdAndEsPrincipalTrue(any());
+        verify(direccionRepository, never()).save(any());
+    }
+
+    @Test
+    void eliminarDireccion_CuandoEsSecundaria_DebeDesactivarSinBuscarSucesora() {
+        when(usuarioRepository.findByEmail(usuario.getEmail())).thenReturn(Optional.of(usuario));
+        when(direccionRepository.findById(11L)).thenReturn(Optional.of(direccionSecundaria));
+
+        direccionService.eliminarDireccion(11L, usuario.getEmail());
+
+        assertFalse(direccionSecundaria.isActiva());
+        assertFalse(direccionSecundaria.isEsPrincipal());
+        assertTrue(direccionPrincipal.isEsPrincipal());
+        verify(direccionRepository, never()).findFirstByUsuarioIdAndActivaTrueAndIdNotOrderByIdDesc(any(), any());
+        verify(direccionRepository, never()).deleteById(any());
+    }
+
+    @Test
+    void eliminarDireccion_CuandoEsUltimaPrincipalSinSucesora_DebeDesactivarSinError() {
+        when(usuarioRepository.findByEmail(usuario.getEmail())).thenReturn(Optional.of(usuario));
+        when(direccionRepository.findById(10L)).thenReturn(Optional.of(direccionPrincipal));
+        when(direccionRepository.findFirstByUsuarioIdAndActivaTrueAndIdNotOrderByIdDesc(usuario.getId(), 10L))
+                .thenReturn(Optional.empty());
+
+        direccionService.eliminarDireccion(10L, usuario.getEmail());
+
+        assertFalse(direccionPrincipal.isActiva());
+        assertFalse(direccionPrincipal.isEsPrincipal());
+        verify(direccionRepository, never()).deleteById(any());
+    }
+
+    @Test
+    void eliminarDireccion_CuandoYaEstaInactiva_DebeSerIdempotente() {
+        direccionSecundaria.setActiva(false);
+        when(usuarioRepository.findByEmail(usuario.getEmail())).thenReturn(Optional.of(usuario));
+        when(direccionRepository.findById(11L)).thenReturn(Optional.of(direccionSecundaria));
+
+        direccionService.eliminarDireccion(11L, usuario.getEmail());
+
+        assertFalse(direccionSecundaria.isActiva());
+        verify(direccionRepository, never()).findFirstByUsuarioIdAndActivaTrueAndIdNotOrderByIdDesc(any(), any());
+        verify(direccionRepository, never()).deleteById(any());
+    }
+
+    @Test
+    void eliminarDireccion_CuandoPerteneceAOtroUsuario_DebeLanzarBadRequestException() {
+        Direccion direccionAjena = Direccion.builder()
+                .id(99L)
+                .calle("Calle Ajena 3")
+                .ciudad("Madrid")
+                .provincia("Madrid")
+                .codigoPostal("28001")
+                .pais("España")
+                .esPrincipal(true)
+                .usuario(otroUsuario)
+                .build();
+
+        when(usuarioRepository.findByEmail(usuario.getEmail())).thenReturn(Optional.of(usuario));
+        when(direccionRepository.findById(99L)).thenReturn(Optional.of(direccionAjena));
+
+        assertThrows(BadRequestException.class,
+                () -> direccionService.eliminarDireccion(99L, usuario.getEmail()));
+
+        assertTrue(direccionAjena.isActiva());
+        assertTrue(direccionAjena.isEsPrincipal());
+        verify(direccionRepository, never()).findFirstByUsuarioIdAndActivaTrueAndIdNotOrderByIdDesc(any(), any());
+        verify(direccionRepository, never()).deleteById(any());
+    }
+
+    @Test
+    void eliminarDireccion_CuandoDireccionNoExiste_DebeLanzarResourceNotFoundException() {
+        when(usuarioRepository.findByEmail(usuario.getEmail())).thenReturn(Optional.of(usuario));
+        when(direccionRepository.findById(999L)).thenReturn(Optional.empty());
+
+        assertThrows(ResourceNotFoundException.class,
+                () -> direccionService.eliminarDireccion(999L, usuario.getEmail()));
+
+        verify(direccionRepository, never()).deleteById(any());
     }
 }

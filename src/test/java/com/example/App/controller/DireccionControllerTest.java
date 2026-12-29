@@ -264,4 +264,58 @@ class DireccionControllerTest {
 
         verify(direccionService, never()).marcarPrincipal(any(), any());
     }
+
+    @Test
+    void deleteDireccion_CuandoDatosValidos_DebeRetornar204() throws Exception {
+        mockMvc.perform(delete("/api/v1/direcciones/{id}",10L).principal(authUser())).andExpect(status().isNoContent());
+        verify(direccionService,times(1)).eliminarDireccion(10L, EMAIL_USUARIO);
+    }
+
+    @Test
+    void deleteDireccion_CuandoIdNoPositivo_DebeRetornar400() throws Exception {
+        mockMvc.perform(delete("/api/v1/direcciones/{id}", 0)
+                        .principal(authUser()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+
+        verify(direccionService, never()).eliminarDireccion(any(), any());
+    }
+
+    @Test
+    void deleteDireccion_CuandoDireccionNoExiste_DebeRetornar404() throws Exception {
+        doThrow(new ResourceNotFoundException("Dirección no encontrada con el id: 99"))
+                .when(direccionService).eliminarDireccion(99L, EMAIL_USUARIO);
+
+        mockMvc.perform(delete("/api/v1/direcciones/{id}", 99L)
+                        .principal(authUser()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.message").value("Dirección no encontrada con el id: 99"));
+
+        verify(direccionService, times(1)).eliminarDireccion(99L, EMAIL_USUARIO);
+    }
+
+    @Test
+    void deleteDireccion_CuandoDireccionAjena_DebeRetornar400() throws Exception {
+        doThrow(new BadRequestException("La dirección no pertenece al usuario autenticado"))
+                .when(direccionService).eliminarDireccion(99L, EMAIL_USUARIO);
+
+        mockMvc.perform(delete("/api/v1/direcciones/{id}", 99L)
+                        .principal(authUser()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("La dirección no pertenece al usuario autenticado"));
+
+        verify(direccionService, times(1)).eliminarDireccion(99L, EMAIL_USUARIO);
+    }
+
+    @Test
+    void deleteDireccion_CuandoSinAutenticacion_DebeRetornar400() throws Exception {
+        mockMvc.perform(delete("/api/v1/direcciones/{id}", 10L))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("Usuario no autenticado"));
+
+        verify(direccionService, never()).eliminarDireccion(any(), any());
+    }
 }

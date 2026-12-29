@@ -58,4 +58,14 @@ public class DireccionController {
     }
 
 
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteDireccion(
+            @Positive(message = "EL indentificador debe ser un numero positivo mayor a 0")
+            @PathVariable("id") Long id,
+            Authentication authentication
+    ){
+        direccionService.eliminarDireccion(id,obtenerEmail(authentication));
+        return new ResponseEntity<>(HttpStatus.NO_CONTENT);
+    }
+
 }

@@ -36,6 +36,12 @@ public class Direccion {
     @Column(name = "es_principal", nullable = false)
     private boolean esPrincipal = false;
 
+
+    @Builder.Default
+    @Column(name = "activa",nullable = false)
+    private boolean activa = true;
+
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "id_usuario", nullable = false)
     private Usuario usuario;

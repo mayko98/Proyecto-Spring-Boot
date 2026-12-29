@@ -36,7 +36,7 @@ public class DireccionService {
         Usuario usuario = usuarioRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado con el email: " + email));
 
-        boolean esPrimera = !direccionRepository.existsByUsuarioId(usuario.getId());
+        boolean esPrimera = !direccionRepository.existsByUsuarioIdAndActiva(usuario.getId(),true);
 
         String aliasLimpio = (dto.alias() != null && !dto.alias().isBlank()) ? dto.alias().trim() : null;
 
@@ -71,6 +71,10 @@ public class DireccionService {
         if (!direccion.getUsuario().getId().equals(usuario.getId())) {
             throw new BadRequestException("La dirección no pertenece al usuario autenticado");
         }
+        if (!direccion.isActiva()
+        ){
+            throw new BadRequestException("La direccion no esta activa: "+direccionId);
+        }
         if (direccion.isEsPrincipal()) {
             return DireccionResponseDto.fromEntity(direccion);
         }
@@ -84,5 +88,36 @@ public class DireccionService {
 
     }
 
+    @Transactional
+    public void eliminarDireccion(Long direccionId,String email){
+
+        Usuario usuario = usuarioRepository.findByEmail(email)
+                .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado con el email: " + email));
+
+        Direccion direccion = direccionRepository.findById(direccionId)
+                .orElseThrow(() -> new ResourceNotFoundException("Dirección no encontrada con el id: " +
+                        direccionId));
+
+        if (!direccion.getUsuario().getId().equals(usuario.getId())) {
+            throw new BadRequestException("La dirección no pertenece al usuario autenticado");
+        }
+        if (!direccion.isActiva()
+        ){
+          return;
+
+        }
+
+        boolean esprincipal  = direccion.isEsPrincipal();
+
+        if (esprincipal){
+            direccionRepository.
+                    findFirstByUsuarioIdAndActivaTrueAndIdNotOrderByIdDesc
+                            (usuario.getId(),direccionId)
+                    .ifPresent(nueva -> nueva.setEsPrincipal(true));
+        }
+        direccion.setEsPrincipal(false);
+        direccion.setActiva(false);
+
+    }
 
 }
