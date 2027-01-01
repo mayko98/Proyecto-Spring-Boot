@@ -21,7 +21,6 @@ public class CustomUserDetailsService implements UserDetailsService {
     public UserDetails loadUserByUsername(String email) throws UsernameNotFoundException {
         Usuario usuario = usuarioRepository.findByEmail(email)
                 .orElseThrow(() -> {
-                    System.out.println("Usuario no encontrado");
                     return  new UsernameNotFoundException("Usuario no encontrado con el email: " + email);
                 });
 
@@ -29,6 +28,7 @@ public class CustomUserDetailsService implements UserDetailsService {
                 .username(usuario.getEmail())
                 .password(usuario.getPassword())
                 .roles(usuario.getTipo().name())
+                .disabled(!usuario.isActivo())
                 .build();
     }
 }

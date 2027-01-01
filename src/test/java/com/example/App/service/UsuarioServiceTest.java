@@ -7,6 +7,7 @@ import com.example.App.exception.BadRequestException;
 import com.example.App.exception.ResourceNotFoundException;
 import com.example.App.model.Tipo;
 import com.example.App.model.Usuario;
+import com.example.App.repository.PedidoRepository;
 import com.example.App.repository.UsuarioRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -28,6 +29,9 @@ class UsuarioServiceTest {
 
     @Mock
     private UsuarioRepository usuarioRepository;
+
+    @Mock
+    private PedidoRepository pedidoRepository;
 
     @Mock
     private PasswordEncoder passwordEncoder;
@@ -152,6 +156,73 @@ class UsuarioServiceTest {
 
         assertThrows(ResourceNotFoundException.class,
                 () -> usuarioService.cambiarPassword("noexiste@tienda.com", dto));
+
+        verify(usuarioRepository, never()).save(any());
+    }
+
+    @Test
+    void eliminarCuenta_CuandoActivoYSinPedidosEnCurso_DebeDesactivarYGuardar() {
+        when(usuarioRepository.findByEmail("ana@tienda.com")).thenReturn(Optional.of(usuario));
+        when(pedidoRepository.algunpedidosegunestados(eq(1L), anyList())).thenReturn(false);
+
+        usuarioService.eliminarCuenta("ana@tienda.com");
+
+        assertFalse(usuario.isActivo());
+        assertNotNull(usuario.getFechaBaja());
+        verify(usuarioRepository).save(usuario);
+    }
+
+    @Test
+    void eliminarCuenta_CuandoYaEstaInactivo_DebeLanzarBadRequestYSinGuardar() {
+        usuario.setActivo(false);
+        when(usuarioRepository.findByEmail("ana@tienda.com")).thenReturn(Optional.of(usuario));
+
+        assertThrows(BadRequestException.class, () -> usuarioService.eliminarCuenta("ana@tienda.com"));
+
+        verify(usuarioRepository, never()).save(any());
+    }
+
+    @Test
+    void eliminarCuenta_CuandoTienePedidosEnCurso_DebeLanzarBadRequestYSinGuardar() {
+        when(usuarioRepository.findByEmail("ana@tienda.com")).thenReturn(Optional.of(usuario));
+        when(pedidoRepository.algunpedidosegunestados(eq(1L), anyList())).thenReturn(true);
+
+        assertThrows(BadRequestException.class, () -> usuarioService.eliminarCuenta("ana@tienda.com"));
+
+        verify(usuarioRepository, never()).save(any());
+    }
+
+    @Test
+    void eliminarCuenta_CuandoEsUnicoAdminActivo_DebeLanzarBadRequestYSinGuardar() {
+        usuario.setTipo(Tipo.ADMIN);
+        when(usuarioRepository.findByEmail("ana@tienda.com")).thenReturn(Optional.of(usuario));
+        when(pedidoRepository.algunpedidosegunestados(eq(1L), anyList())).thenReturn(false);
+        when(usuarioRepository.totaladmin()).thenReturn(1L);
+
+        assertThrows(BadRequestException.class, () -> usuarioService.eliminarCuenta("ana@tienda.com"));
+
+        verify(usuarioRepository, never()).save(any());
+    }
+
+    @Test
+    void eliminarCuentaPorId_CuandoAdminYHayMasAdministradores_DebeDesactivarYGuardar() {
+        usuario.setTipo(Tipo.ADMIN);
+        when(usuarioRepository.findById(1L)).thenReturn(Optional.of(usuario));
+        when(pedidoRepository.algunpedidosegunestados(eq(1L), anyList())).thenReturn(false);
+        when(usuarioRepository.totaladmin()).thenReturn(2L);
+
+        usuarioService.eliminarCuentaPorId(1L);
+
+        assertFalse(usuario.isActivo());
+        assertNotNull(usuario.getFechaBaja());
+        verify(usuarioRepository).save(usuario);
+    }
+
+    @Test
+    void eliminarCuentaPorId_CuandoIdNoExiste_DebeLanzarResourceNotFoundException() {
+        when(usuarioRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThrows(ResourceNotFoundException.class, () -> usuarioService.eliminarCuentaPorId(99L));
 
         verify(usuarioRepository, never()).save(any());
     }

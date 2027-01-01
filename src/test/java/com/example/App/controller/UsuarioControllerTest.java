@@ -205,4 +205,47 @@ class UsuarioControllerTest {
 
         verify(usuarioService, never()).cambiarPassword(any(), any());
     }
+
+    @Test
+    void eliminarCuenta_CuandoAutenticado_DebeRetornar204() throws Exception {
+        mockMvc.perform(delete("/api/v1/usuarios/me").principal(authUser()))
+                .andExpect(status().isNoContent());
+
+        verify(usuarioService, times(1)).eliminarCuenta(EMAIL_USUARIO);
+    }
+
+    @Test
+    void eliminarCuenta_CuandoServicioLanzaBadRequest_DebeRetornar400() throws Exception {
+        doThrow(new BadRequestException("No se puede eliminar la cuenta"))
+                .when(usuarioService).eliminarCuenta(EMAIL_USUARIO);
+
+        mockMvc.perform(delete("/api/v1/usuarios/me").principal(authUser()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+
+        verify(usuarioService, times(1)).eliminarCuenta(EMAIL_USUARIO);
+    }
+
+    @Test
+    void eliminarCuentaPorId_CuandoExiste_DebeRetornar204() throws Exception {
+        Long id = 1L;
+
+        mockMvc.perform(delete("/api/v1/usuarios/{id}", id))
+                .andExpect(status().isNoContent());
+
+        verify(usuarioService, times(1)).eliminarCuentaPorId(id);
+    }
+
+    @Test
+    void eliminarCuentaPorId_CuandoUsuarioNoExiste_DebeRetornar404() throws Exception {
+        Long id = 99L;
+        doThrow(new ResourceNotFoundException("Usuario no encontrado con el id: " + id))
+                .when(usuarioService).eliminarCuentaPorId(id);
+
+        mockMvc.perform(delete("/api/v1/usuarios/{id}", id))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404));
+
+        verify(usuarioService, times(1)).eliminarCuentaPorId(id);
+    }
 }

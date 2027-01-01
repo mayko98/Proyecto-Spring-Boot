@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import lombok.*;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -32,6 +33,14 @@ public class Usuario {
     @Column(name = "tipo", length = 50, nullable = false)
     private Tipo tipo;
     private LocalDate fechaNacimiento;
+
+    @Column(name = "fecha_baja")
+    private LocalDateTime fechaBaja;
+    @Builder.Default
+    @Column(name = "activo", nullable = false)
+    private boolean activo = true;
+
+
 
     @OneToMany(mappedBy = "usuario")
     @Builder.Default

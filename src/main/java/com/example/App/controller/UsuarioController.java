@@ -8,6 +8,7 @@ import com.example.App.service.UsuarioService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
@@ -45,5 +46,20 @@ public class UsuarioController {
             throw new BadRequestException("Usuario no autenticado");
         }
         return authentication.getName();
+    }
+
+
+    @DeleteMapping("/me") // Endpoint para eliminar la cuenta del usuario autenticado
+    public ResponseEntity<Void> eliminarCuenta(Authentication authentication) {
+        String email = obtenerEmail(authentication);
+        usuarioService.eliminarCuenta(email);
+        return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping("/{id}")// Endpoint para eliminar la cuenta de un usuario por su ID (solo para administradores)
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Void> eliminarCuentaPorId(@PathVariable Long id) {
+        usuarioService.eliminarCuentaPorId(id);
+        return ResponseEntity.noContent().build();
     }
 }
